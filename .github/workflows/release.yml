@@ -1,0 +1,31 @@
+name: Release Kodi TrollStore IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/release.yml"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Convert official deb to IPA and publish release
+        run: |
+          set -eux
+          curl -L --fail -o kodi.deb "https://mirrors.kodi.tv/releases/darwin/ios-arm64/org.xbmc.kodi-ios_21.3_iphoneos-arm64.deb?https=1"
+          mkdir deb Payload
+          dpkg-deb -x kodi.deb deb
+          cp -a deb/Applications/Kodi.app Payload/
+          rm -f Payload/Kodi.app/Frameworks/lib/python3.11/config-3.11-darwin/python.o Payload/Kodi.app/Frameworks/lib/python3.11/config-3.11-darwin/.ldid.python.o
+          zip -qr -9 Kodi-21.3-TrollStore.ipa Payload
+          sha256sum Kodi-21.3-TrollStore.ipa
+          ls -lh Kodi-21.3-TrollStore.ipa
+          if gh release view v21.3 >/dev/null 2>&1; then
+            gh release upload v21.3 Kodi-21.3-TrollStore.ipa --clobber
+          else
+            gh release create v21.3 Kodi-21.3-TrollStore.ipa --title "Kodi 21.3 TrollStore IPA" --notes "Official Kodi iOS 21.3 deb converted to IPA for TrollStore. Removed python.o which causes TrollStore ldid error 175; everything else unchanged. Install with TrollStore; delete old Kodi first if present. Not yet verified on iOS 16.3.1."
+          fi
